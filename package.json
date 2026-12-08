@@ -1,0 +1,11 @@
+{
+  "name": "yuanboyuan-flight",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "厦门园博苑低空飞行跑酷 · three.js",
+  "scripts": {
+    "start": "node tools/dev-server.mjs",
+    "build:data": "node tools/build-park-data.mjs"
+  }
+}

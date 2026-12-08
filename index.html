@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>黄未宝 · 云游厦门园博苑</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9A%A1%3C/text%3E%3C/svg%3E" />
+<style>
+  :root{
+    --cyan:#5ff2ff;
+    --gold:#ffd166;
+    --warm:#ff8d5c;
+    --green:#6ee7a8;
+    --ink:#0a1720;
+    --panel:rgba(7,20,28,.62);
+    --line:rgba(255,255,255,.15);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0a1520;}
+  body{
+    font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+    color:#eaf6fb;
+    user-select:none;
+  }
+  canvas{display:block;}
+
+  /* ---------- HUD ---------- */
+  #hud{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;transition:opacity .5s ease;}
+  #hud.on{opacity:1;}
+
+  #stats{
+    position:absolute;left:22px;top:22px;padding:14px 18px 12px;
+    background:var(--panel);border:1px solid var(--line);border-radius:16px;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 30px rgba(0,0,0,.25);
+    display:grid;grid-template-columns:auto auto;gap:4px 18px;
+    min-width:218px;
+  }
+  #stats .stat{display:flex;align-items:baseline;gap:8px;transition:opacity .25s ease;}
+  #stats .k{font-size:11px;letter-spacing:.16em;color:#93b3c0;}
+  #stats .v{font-size:19px;font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:.02em;}
+  #stats .u{font-size:10px;color:#8fb0be;}
+  #ringCount{color:var(--gold);}
+  #time{color:#fff;}
+
+  #topPills{
+    position:absolute;left:50%;top:22px;transform:translateX(-50%);
+    display:flex;align-items:center;gap:10px;
+  }
+  .pill{
+    padding:7px 14px;border-radius:99px;font-size:12px;font-weight:650;letter-spacing:.08em;
+    background:var(--panel);border:1px solid var(--line);color:#eaf6fb;
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 6px 20px rgba(0,0,0,.22);white-space:nowrap;
+  }
+  .pill.btn-pill{
+    pointer-events:auto;cursor:pointer;font-family:inherit;
+    transition:transform .15s ease, background .15s ease, border-color .15s ease;
+  }
+  .pill.btn-pill:hover{transform:translateY(-1px);background:rgba(16,42,56,.82);border-color:rgba(255,209,102,.55);}
+  .pill.stance.ground{color:var(--green);border-color:rgba(110,231,168,.45);}
+  .pill.stance.jump{color:var(--cyan);border-color:rgba(95,242,255,.45);}
+  .pill.stance.flight{color:var(--gold);border-color:rgba(255,209,102,.55);}
+  .pill.overview-on{
+    color:#081822;background:linear-gradient(135deg,#7ef2ff,#47c8ff);
+    border-color:rgba(126,242,255,.85);box-shadow:0 6px 22px rgba(95,242,255,.35);
+  }
+  .pill.overview-on:hover{background:linear-gradient(135deg,#9cf6ff,#62d4ff);border-color:#fff;}
+
+  /* ---------- 左侧景点快速移动面板 ---------- */
+  #teleportPanel{
+    position:absolute;left:22px;top:120px;width:238px;
+    padding:11px 13px 12px;border-radius:16px;
+    background:var(--panel);border:1px solid var(--line);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 28px rgba(0,0,0,.26);
+    pointer-events:auto;
+  }
+  #teleportPanel .tp-head{
+    display:flex;align-items:center;justify-content:space-between;
+    margin-bottom:8px;font-size:11px;letter-spacing:.14em;color:#a5c4d1;
+  }
+  #teleportPanel .tp-badge{
+    font-size:10px;padding:2px 7px;border-radius:99px;letter-spacing:.06em;
+    background:rgba(95,242,255,.12);border:1px solid rgba(95,242,255,.32);color:var(--cyan);
+  }
+  #teleportPanel .tp-row{display:flex;gap:6px;align-items:center;}
+  #spotSelect{
+    flex:1;min-width:0;height:32px;padding:0 8px;border-radius:10px;
+    background:rgba(8,24,34,.82);border:1px solid rgba(255,255,255,.18);
+    color:#eef8fc;font-size:12.5px;font-family:inherit;outline:none;cursor:pointer;
+    transition:border-color .15s ease, background .15s ease;
+  }
+  #spotSelect:hover,#spotSelect:focus{border-color:rgba(95,242,255,.65);background:rgba(12,34,48,.92);}
+  #spotSelect option,#spotSelect optgroup{background:#0b1e2b;color:#eef8fc;}
+  #spotGoBtn{
+    flex:none;height:32px;padding:0 11px;border-radius:10px;border:0;cursor:pointer;
+    font-size:12px;font-weight:700;font-family:inherit;letter-spacing:.06em;
+    color:#131b21;background:linear-gradient(135deg,#ffe27a,#ffb84d);
+    box-shadow:0 4px 12px rgba(255,190,85,.25);
+    transition:transform .14s ease, filter .14s ease;
+  }
+  #spotGoBtn:hover{filter:brightness(1.06);transform:translateY(-1px);}
+  #spotGoBtn:active{transform:translateY(0);}
+  #teleportPanel .tp-sub{
+    margin-top:6px;font-size:11px;color:rgba(182,212,224,.72);
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  }
+
+  /* ---------- 俯瞰地图缩放控制条 ---------- */
+  #overviewControls{
+    position:absolute;right:22px;top:222px;
+    display:flex;flex-direction:column;gap:7px;align-items:stretch;width:188px;
+    padding:10px;border-radius:16px;
+    background:var(--panel);border:1px solid rgba(95,242,255,.32);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 28px rgba(0,0,0,.3);
+    pointer-events:auto;
+  }
+  #overviewControls .ov-title{
+    font-size:11px;letter-spacing:.14em;color:var(--cyan);
+    display:flex;justify-content:space-between;align-items:center;
+  }
+  #ovZoomText{font-variant-numeric:tabular-nums;color:#fff;font-weight:650;}
+  #overviewControls .ov-row{display:flex;gap:6px;}
+  .ov-btn{
+    flex:1;height:32px;border-radius:10px;border:1px solid rgba(255,255,255,.18);
+    background:rgba(12,34,48,.76);color:#eaf6fb;font-size:12.5px;font-weight:650;
+    cursor:pointer;font-family:inherit;transition:background .14s ease, border-color .14s ease, transform .12s ease;
+  }
+  .ov-btn:hover{background:rgba(24,58,78,.92);border-color:rgba(95,242,255,.65);}
+  .ov-btn:active{transform:scale(.96);}
+  .ov-btn.zoom{font-size:18px;line-height:1;}
+  .ov-btn.exit{
+    background:linear-gradient(135deg,#ffe27a,#ffb84d);color:#141b20;border:0;font-weight:750;
+  }
+  .ov-btn.exit:hover{filter:brightness(1.06);}
+
+  #perfBadge{
+    position:absolute;left:22px;top:224px;padding:6px 12px;border-radius:10px;
+    background:rgba(7,20,28,.72);border:1px solid rgba(95,242,255,.32);
+    font:600 11px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;color:#b8f3ff;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+
+  /* ---------- 移动端双指触控层 ---------- */
+  #touchControls{
+    position:fixed;inset:0;pointer-events:none;z-index:8;display:none;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #touchControls.active{display:block;}
+  #joyPad{
+    position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:calc(82px + env(safe-area-inset-bottom));
+    width:128px;height:128px;border-radius:50%;pointer-events:auto;touch-action:none;
+    background:rgba(7,20,28,.45);border:1.5px solid rgba(255,255,255,.24);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+  }
+  #joyKnob{
+    position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;
+    border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6d6,#ffd166);
+    box-shadow:0 4px 16px rgba(0,0,0,.45);pointer-events:none;
+  }
+  #touchBtns{
+    position:absolute;right:calc(20px + env(safe-area-inset-right));bottom:calc(30px + env(safe-area-inset-bottom));
+    display:grid;grid-template-columns:64px 64px;gap:12px;pointer-events:auto;
+  }
+  .tbtn{
+    width:64px;height:64px;border-radius:50%;border:1.5px solid rgba(255,255,255,.26);
+    background:rgba(7,20,28,.56);color:#eaf6fb;font-size:12px;font-weight:700;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);touch-action:none;
+    display:flex;align-items:center;justify-content:center;font-family:inherit;
+    box-shadow:0 6px 18px rgba(0,0,0,.3);
+  }
+  .tbtn:active,.tbtn.down{transform:scale(.93);background:rgba(255,209,102,.32);border-color:var(--gold);color:#fff;}
+  .tbtn.primary{border-color:rgba(255,209,102,.6);color:var(--gold);}
+
+  #minimapWrap{
+    position:absolute;right:22px;top:22px;width:188px;height:188px;
+    border-radius:20px;overflow:hidden;
+    background:var(--panel);border:1px solid var(--line);
+    backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+    box-shadow:0 10px 30px rgba(0,0,0,.28);
+    padding:6px;pointer-events:auto;cursor:pointer;
+    transition:border-color .18s ease, transform .18s ease;
+  }
+  #minimapWrap:hover{border-color:rgba(95,242,255,.65);transform:translateY(-1px);}
+  #minimap{width:100%;height:100%;border-radius:15px;display:block;}
+  #mapN{
+    position:absolute;top:10px;left:50%;transform:translateX(-50%);
+    font-size:10px;letter-spacing:.2em;color:#dfeff5;text-shadow:0 1px 4px #000;
+  }
+  #mapTip{
+    position:absolute;left:50%;bottom:9px;transform:translateX(-50%);
+    font-size:10px;padding:2px 8px;border-radius:99px;letter-spacing:.08em;
+    background:rgba(7,20,28,.72);color:#cceaf5;border:1px solid rgba(255,255,255,.15);
+    white-space:nowrap;pointer-events:none;
+  }
+
+  #boost{
+    position:absolute;left:24px;bottom:26px;display:flex;align-items:center;gap:12px;
+    padding:11px 16px;border-radius:14px;background:var(--panel);
+    border:1px solid var(--line);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  }
+  #boost span{font-size:11px;letter-spacing:.14em;color:#a9c6d2;}
+  #boostBar{width:170px;height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;}
+  #boostFill{display:block;height:100%;width:100%;border-radius:99px;
+    background:linear-gradient(90deg,#38d8ff,#ffd166);transition:width .08s linear;}
+  #boost.low #boostFill{background:linear-gradient(90deg,#ff6a4d,#ffb36b);}
+
+  #hint{
+    position:absolute;left:50%;bottom:28px;transform:translateX(-50%);
+    font-size:12px;letter-spacing:.06em;color:rgba(232,246,252,.78);
+    text-shadow:0 1px 8px rgba(0,0,0,.85);white-space:nowrap;
+    padding:7px 14px;border-radius:99px;background:rgba(7,20,28,.45);
+    border:1px solid rgba(255,255,255,.08);
+  }
+
+  #targetChip{
+    position:absolute;left:0;top:0;transform:translate(-50%,-50%);
+    display:flex;align-items:center;gap:7px;
+    padding:6px 12px;border-radius:99px;
+    background:rgba(9,22,30,.72);border:1px solid rgba(255,209,102,.52);
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    color:var(--gold);font-size:12px;font-weight:650;
+    font-variant-numeric:tabular-nums;white-space:nowrap;
+    transition:opacity .2s ease;box-shadow:0 4px 18px rgba(0,0,0,.32);
+  }
+  #targetChip .arrow{display:inline-block;font-size:11px;transform-origin:50% 50%;}
+  #targetChip.hidden{opacity:0;}
+
+  #toast{
+    position:absolute;left:50%;top:22%;transform:translate(-50%,-50%) scale(.94);
+    font-size:21px;font-weight:700;letter-spacing:.06em;
+    color:#fff;text-shadow:0 3px 24px rgba(0,0,0,.72);
+    opacity:0;transition:opacity .25s ease, transform .25s ease;white-space:nowrap;
+  }
+  #toast.on{opacity:1;transform:translate(-50%,-50%) scale(1);}
+  #toast.bad{color:#ff8f7d;}
+  #toast.good{color:var(--gold);}
+
+  /* ---------- 全屏界面 ---------- */
+  .screen{
+    position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(ellipse at 50% 42%,rgba(4,16,24,.18) 0%,rgba(4,16,24,.7) 100%);
+    transition:opacity .5s ease, visibility .5s;
+  }
+  .screen.hidden{opacity:0;visibility:hidden;pointer-events:none;}
+  .panel{
+    width:min(680px,93vw);max-height:94vh;padding:20px 34px 22px;text-align:center;
+    background:rgba(7,20,28,.64);border:1px solid rgba(255,255,255,.16);
+    border-radius:26px;backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    box-shadow:0 30px 90px rgba(0,0,0,.52);
+    position:relative;overflow:auto;
+  }
+  .coverWrap{
+    position:relative;margin:-2px 0 14px;border-radius:16px;overflow:hidden;
+    border:1px solid rgba(255,220,145,.28);box-shadow:0 12px 32px rgba(0,0,0,.38);
+    aspect-ratio:16 / 6.3;background:#0c2233;
+  }
+  .coverWrap img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block;}
+  .coverWrap:after{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(180deg,transparent 55%,rgba(7,20,28,.72) 100%);
+  }
+  .panel:before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(140deg,rgba(255,209,102,.12),transparent 42%,rgba(95,242,255,.10));
+  }
+  .eyebrow{font-size:11px;letter-spacing:.36em;color:rgba(255,220,145,.82);margin-bottom:12px;}
+  h1{
+    margin:0 0 10px;font-size:clamp(34px,5.6vw,54px);font-weight:800;letter-spacing:.08em;
+    background:linear-gradient(180deg,#ffffff 15%,#ffe9a8 60%,#ffc95c 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 22px rgba(255,209,102,.22));
+  }
+  .sub{margin:0 auto 24px;font-size:14px;line-height:1.8;color:rgba(222,240,248,.82);letter-spacing:.04em;}
+  .controls{
+    display:grid;grid-template-columns:1fr 1fr;gap:9px 22px;
+    max-width:490px;margin:0 auto 28px;text-align:left;
+  }
+  .controls div{font-size:12.5px;color:rgba(218,238,246,.78);display:flex;gap:8px;align-items:center;}
+  kbd{
+    display:inline-flex;align-items:center;justify-content:center;
+    min-width:34px;height:25px;padding:0 8px;border-radius:7px;
+    background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);
+    border-bottom-width:2px;font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,monospace;
+    color:#fff5d6;flex:none;
+  }
+  .btnRow{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;}
+  .btn{
+    pointer-events:auto;cursor:pointer;border:0;border-radius:99px;
+    padding:14px 36px;font-size:15px;font-weight:750;letter-spacing:.14em;
+    color:#141a1f;background:linear-gradient(135deg,#ffe27a,#ffb84d 55%,#ff8a4c 130%);
+    box-shadow:0 8px 32px rgba(255,190,85,.32), inset 0 1px 0 rgba(255,255,255,.55);
+    transition:transform .18s ease, box-shadow .18s ease;
+    font-family:inherit;
+  }
+  .btn:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(255,190,85,.45), inset 0 1px 0 rgba(255,255,255,.55);}
+  .btn.secondary{
+    color:#eaf6fb;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);
+    box-shadow:none;
+  }
+  .btn.secondary:hover{background:rgba(255,255,255,.18);border-color:rgba(95,242,255,.55);box-shadow:0 8px 26px rgba(95,242,255,.16);}
+  .btn:active{transform:translateY(0);}
+  .best{margin-top:18px;font-size:12px;color:rgba(190,220,232,.65);letter-spacing:.12em;}
+  .best b{color:var(--gold);font-variant-numeric:tabular-nums;font-size:14px;letter-spacing:.04em;}
+  .credit{margin-top:12px;font-size:10.5px;color:rgba(180,205,215,.48);letter-spacing:.06em;text-align:center;}
+
+  .results{display:flex;justify-content:center;gap:44px;margin:8px 0 28px;}
+  .results .item{display:flex;flex-direction:column;gap:4px;}
+  .results .rk{font-size:11px;letter-spacing:.2em;color:#93b3c0;}
+  .results .rv{font-size:32px;font-weight:750;font-variant-numeric:tabular-nums;color:var(--gold);}
+  .results .rv.small{font-size:22px;color:#eaf6fb;}
+
+  #end .panel h1{font-size:clamp(30px,4.4vw,46px);}
+  #endBadge{
+    display:inline-block;margin-bottom:18px;padding:6px 16px;border-radius:99px;
+    font-size:11px;letter-spacing:.24em;color:var(--cyan);
+    border:1px solid rgba(95,242,255,.35);background:rgba(95,242,255,.08);
+  }
+
+  .pauseCard{text-align:center;}
+  .pauseCard h2{font-size:30px;letter-spacing:.16em;margin:0 0 8px;font-weight:700;}
+  .pauseCard p{font-size:12.5px;color:rgba(214,236,244,.65);letter-spacing:.08em;margin:0 0 26px;}
+
+  .hidden{display:none !important;}
+  @media (max-width:760px){
+    #stats{left:12px;top:12px;padding:10px 13px;min-width:0;}
+    #stats .v{font-size:16px;}
+    #teleportPanel{left:12px;top:98px;width:200px;padding:8px 10px;}
+    #topPills{top:auto;bottom:74px;flex-wrap:wrap;justify-content:center;max-width:94vw;}
+    #minimapWrap{right:12px;top:12px;width:124px;height:124px;}
+    #overviewControls{right:12px;top:146px;width:152px;padding:8px;}
+    #hint{display:none;}
+    .panel{padding:28px 22px 24px;}
+    .controls{grid-template-columns:1fr;max-width:300px;}
+    #boost{left:12px;bottom:16px;}
+    #boostBar{width:115px;}
+  }
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <div id="stats">
+    <div class="stat" id="ringRow"><span class="k">环门</span><span class="v" id="ringCount">0 / 20</span></div>
+    <div class="stat" id="timeRow"><span class="k">时间</span><span class="v" id="time">00:00.0</span></div>
+    <div class="stat"><span class="k">速度</span><span class="v" id="speed">0</span><span class="u">km/h</span></div>
+    <div class="stat"><span class="k">高度</span><span class="v" id="alt">0</span><span class="u">m</span></div>
+    <div class="stat" id="coordRow" style="grid-column:1 / -1;"><span class="k">坐标</span><span class="v" id="coord" style="font-size:14px;">--, --</span></div>
+  </div>
+
+  <div id="topPills">
+    <span class="pill stance ground" id="stanceBadge">地面疾跑</span>
+    <button class="pill btn-pill" id="overviewBtn" type="button">俯瞰地图 (V)</button>
+    <button class="pill btn-pill" id="modeBadge" type="button">跑酷竞速 · Tab切换</button>
+    <button class="pill btn-pill" id="themeBtn" type="button">天色：晴日 (T)</button>
+    <button class="pill btn-pill" id="muteBtn" type="button">🔊 音效 (M)</button>
+  </div>
+
+  <div id="teleportPanel">
+    <div class="tp-head">
+      <span>景点快速移动</span>
+      <span class="tp-badge" id="tpModeTag">瞬移抵达</span>
+    </div>
+    <div class="tp-row">
+      <select id="spotSelect" aria-label="选择园博苑景点快速前往"></select>
+      <button id="spotGoBtn" type="button">前往</button>
+    </div>
+    <div class="tp-sub" id="spotSub">选择景点立即飞移过去</div>
+  </div>
+
+  <div id="perfBadge" class="hidden">FPS -- | Tris -- | Calls --</div>
+
+  <div id="minimapWrap" title="点击切换俯瞰地图模式 (V)">
+    <canvas id="minimap" width="376" height="376"></canvas>
+    <div id="mapN">N</div>
+    <div id="mapTip">点击俯瞰 (V)</div>
+  </div>
+
+  <div id="overviewControls" class="hidden">
+    <div class="ov-title"><span>俯瞰视角高度</span><span id="ovZoomText">900 m</span></div>
+    <div class="ov-row">
+      <button class="ov-btn zoom" id="ovZoomIn" type="button" title="放大 (滚轮上 / +)">+</button>
+      <button class="ov-btn zoom" id="ovZoomOut" type="button" title="缩小 (滚轮下 / -)">−</button>
+    </div>
+    <div class="ov-row">
+      <button class="ov-btn" id="ovFitAll" type="button">全园全景</button>
+      <button class="ov-btn" id="ovFocusPlayer" type="button">回到主角</button>
+    </div>
+    <button class="ov-btn exit" id="ovExitBtn" type="button">退出俯瞰 (V)</button>
+  </div>
+
+  <div id="boost"><span>风能</span><div id="boostBar"><i id="boostFill"></i></div></div>
+
+  <div id="targetChip" class="hidden"><span class="arrow" id="targetArrow">➤</span><span id="targetDist">0m</span></div>
+
+  <div id="hint">W/S 疾跑·爬升俯冲 &nbsp;·&nbsp; A/D 转向 &nbsp;·&nbsp; Space 跳/双击起飞 &nbsp;·&nbsp; F 切飞行 &nbsp;·&nbsp; V 俯瞰地图 &nbsp;·&nbsp; T 天色 &nbsp;·&nbsp; I 性能</div>
+  <div id="toast"></div>
+
+  <div id="touchControls" aria-label="触控操作">
+    <div id="joyPad"><div id="joyKnob"></div></div>
+    <div id="touchBtns">
+      <button class="tbtn primary" id="tJump" type="button">跳/飞</button>
+      <button class="tbtn" id="tBoost" type="button">冲刺</button>
+      <button class="tbtn" id="tFlight" type="button">切飞行</button>
+      <button class="tbtn" id="tDescend" type="button">降落</button>
+    </div>
+  </div>
+</div>
+
+<div id="start" class="screen">
+  <div class="panel">
+    <div class="coverWrap"><img src="./assets/hero_cover.webp" alt="黄未宝云游厦门园博苑" /></div>
+    <div class="eyebrow">XIAMEN · GARDEN EXPO PARK · HUANG WEIBAO</div>
+    <h1>黄未宝 · 云游园博苑</h1>
+    <p class="sub">
+      按实景地图校准的陆空双栖跑酷！从<b>南门牌楼</b>起跑，飞越<b>园博广场</b>、<b>主展览馆</b>、<b>江南/岭南/国际园</b>、<b>民族风情园</b>、<b>温泉岛</b>、<b>杏林阁</b>、<b>海洋岛花海沙滩</b>与<b>杏林书院</b>，穿过 <b id="startTotal">16</b> 道环门从<b>教育岛</b>方向冲进<b>月光环</b>！
+    </p>
+    <div class="controls">
+      <div><kbd>W</kbd><kbd>S</kbd><span>地面疾跑 / 空中爬升俯冲</span></div>
+      <div><kbd>A</kbd><kbd>D</kbd><span>转向 / 空中压坡过弯</span></div>
+      <div><kbd>Space</kbd><span>起跳 / 空中再按御风起飞</span></div>
+      <div><kbd>F</kbd><kbd>C</kbd><span>一键切换飞行 / 俯冲降落</span></div>
+      <div><kbd>Shift</kbd><span>风能加速冲刺</span></div>
+      <div><kbd>T</kbd><span>晴日 / 黄昏 / 夜景亮灯</span></div>
+    </div>
+    <div class="btnRow">
+      <button class="btn" id="startBtn">开始跑酷挑战</button>
+      <button class="btn secondary" id="roamBtn">自由漫游观光</button>
+      <button class="btn secondary" id="overviewStartBtn">俯瞰全景地图</button>
+    </div>
+    <div class="best">最佳完赛 <b id="bestTime">--</b></div>
+    <div class="credit">真实园区地理数据 © OpenStreetMap 贡献者 · ODbL · 建筑为风格化程序建模</div>
+  </div>
+</div>
+
+<div id="end" class="screen hidden">
+  <div class="panel">
+    <div id="endBadge">COURSE COMPLETE</div>
+    <h1>穿过月光环！</h1>
+    <p class="sub" id="endLine">黄未宝打卡了整座厦门园博苑！</p>
+    <div class="results">
+      <div class="item"><span class="rk">用时</span><span class="rv" id="endTime">--</span></div>
+      <div class="item"><span class="rk">环门</span><span class="rv small" id="endRings">--</span></div>
+      <div class="item"><span class="rk">得分</span><span class="rv small" id="endScore">--</span></div>
+    </div>
+    <div class="best">最佳完赛 <b id="endBest">--</b></div>
+    <div class="btnRow" style="margin-top:24px">
+      <button class="btn" id="againBtn">再跑一次</button>
+      <button class="btn secondary" id="againRoamBtn">自由漫游拍照</button>
+    </div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="panel pauseCard">
+    <h2>暂停</h2>
+    <p>按 P 继续 · 按 T 可切换晴日 / 黄昏 / 夜景</p>
+    <button class="btn" id="resumeBtn">继续</button>
+  </div>
+</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three.module.js"
+  }
+}
+</script>
+<script type="module" src="./src/main.js"></script>
+<script>
+  // 若旧版 python http.server 并发断连导致 ES Module 加载中断，给出明确提示并允许点按钮自动刷新
+  window.addEventListener('load', function () {
+    setTimeout(function () {
+      if (window.__gameBooted) return;
+      var sBtn = document.getElementById('startBtn');
+      var rBtn = document.getElementById('roamBtn');
+      var reload = function () { location.reload(); };
+      if (sBtn) { sBtn.textContent = '脚本加载中断 · 点此刷新'; sBtn.onclick = reload; }
+      if (rBtn) { rBtn.textContent = '点此刷新重试'; rBtn.onclick = reload; }
+    }, 2500);
+  });
+</script>
+</body>
+</html>
